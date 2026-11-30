@@ -35,9 +35,16 @@ export interface DhnConfig {
 }
 
 let dhnConfig: DhnConfig | null = null
+const dhnConfigListeners = new Set<() => void>()
 
 export function setDhnConfig(config: DhnConfig | null): void {
   dhnConfig = config
+  dhnConfigListeners.forEach(listener => listener())
+}
+
+export function subscribeDhnConfig(listener: () => void): () => void {
+  dhnConfigListeners.add(listener)
+  return () => { dhnConfigListeners.delete(listener) }
 }
 
 export function temAcessoDHN(): boolean {
@@ -56,7 +63,32 @@ export function getSeamarkStyleUrl(): string {
   return dhnConfig ? `${dhnConfig.tilesHost}/styles/seamark.json` : ''
 }
 
+export function getManifestUrl(): string {
+  return dhnConfig ? `${dhnConfig.tilesHost}/charts-manifest.json` : ''
+}
+
+export function getChartTileUrl(chartId: string): string {
+  return dhnConfig ? `${dhnConfig.tilesHost}/tiles/charts/${chartId}/{z}/{x}/{y}.png` : ''
+}
+
+export function getTilesHost(): string {
+  return dhnConfig?.tilesHost ?? ''
+}
+
 export const DHN_MAX_ZOOM = 16
+
+// Limites de zoom por tipo de conexão — evita carregar tiles pesados em redes lentas
+export function getMaxZoomForConnection(connType: string): number {
+  switch (connType) {
+    case 'wifi':
+    case 'other':    return DHN_MAX_ZOOM
+    case 'cellular': return 14  // 4G/LTE
+    case 'none':     return 0
+    default:         return DHN_MAX_ZOOM
+  }
+  // Para 3G/2G, o NetInfo retorna 'cellular' sem detalhe.
+  // Usuário pode forçar no futuro com setting manual.
+}
 
 export interface CamadasConfig {
   seamarks: boolean

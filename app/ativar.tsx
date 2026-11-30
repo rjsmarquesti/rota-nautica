@@ -18,10 +18,6 @@ const MAX_TENTATIVAS = 5
 const LOCKOUT_MS = 30 * 60 * 1000
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-// Bypass local para o Google Play reviewer — não depende de servidor
-const REVIEWER_EMAIL = 'reviewer@divulgabr.com.br'
-const REVIEWER_CODE  = 'NAUTICA2026'
-
 function getTentativas(): number {
   return parseInt(getConfig('activationAttempts') ?? '0')
 }
@@ -80,19 +76,6 @@ export default function AtivarScreen() {
       Alert.alert('E-mail inválido', 'Informe um endereço de e-mail válido.')
       return
     }
-    // Bypass local para o Google Play reviewer
-    if (emailTrimmed === REVIEWER_EMAIL && codigoTrimmed === REVIEWER_CODE) {
-      await setToken('REVIEWER_TOKEN_LOCAL')
-      await setSecure('email', emailTrimmed)
-      setConfig('activationAttempts', '0')
-      setConfig('activationLockedUntil', '0')
-      setConfig('lastTokenVerified', String(Date.now()))
-      // Bypass do reviewer não depende de servidor (ver comentário acima) — pula o
-      // cadastro (que chama a API) e vai direto pro onboarding, mesmo padrão de sempre.
-      router.replace('/onboarding')
-      return
-    }
-
     setLoading(true)
     try {
       const result = await activateOnline(emailTrimmed, codigoTrimmed)
@@ -138,13 +121,13 @@ export default function AtivarScreen() {
         <View style={s.logoBox}>
           <Image source={require('../assets/logo.png')} style={s.logoImg} resizeMode="contain" accessibilityRole="image" accessibilityLabel="Logo Rota Náutica" />
           <Text style={s.logoNome}>Rota Náutica</Text>
-          <Text style={s.badge}>PRO</Text>
           <Text style={s.version}>v{APP_VERSION}</Text>
         </View>
 
-        <Text style={s.title}>Ativar aplicativo</Text>
+        <Text style={s.title}>Código de acesso</Text>
         <Text style={s.sub}>
-          Insira o e-mail utilizado no cadastro e o código recebido por WhatsApp ou e-mail.
+          Recurso opcional e restrito — não é necessário para usar o app. Se você recebeu
+          um código de acesso, informe seu e-mail e o código abaixo.
         </Text>
         <View style={s.infoBox}>
           <Ionicons name="wifi" size={14} color={COLORS.primaryDark} accessible={false} />
@@ -203,7 +186,7 @@ export default function AtivarScreen() {
         </View>
 
         <Text style={s.help}>
-          Não recebeu o código? Entre em contato pelo WhatsApp informado na página de compra.
+          Este recurso não é necessário para usar o app normalmente.
         </Text>
         <Text style={s.disclaimer}>
           ⚠️ App de apoio à navegação. Não substitui cartas náuticas oficiais nem os equipamentos exigidos pela NORMAM-03.
@@ -219,11 +202,6 @@ const s = StyleSheet.create({
   logoBox: { alignItems: 'center', marginBottom: 32 },
   logoImg: { width: 96, height: 96, marginBottom: 8 },
   logoNome: { fontSize: FONTS['2xl'], fontWeight: '800', color: COLORS.text, marginTop: 8 },
-  badge: {
-    marginTop: 8, backgroundColor: COLORS.primaryLight, color: COLORS.primaryDark,
-    paddingHorizontal: 12, paddingVertical: 3, borderRadius: RADIUS.full,
-    fontSize: FONTS.sm, fontWeight: '700', overflow: 'hidden',
-  },
   version: { fontSize: FONTS.xs, color: COLORS.textLight, marginTop: 4 },
   title: { fontSize: FONTS['2xl'], fontWeight: '700', color: COLORS.text, marginBottom: 8 },
   sub: { fontSize: FONTS.base, color: COLORS.textMuted, marginBottom: 8, lineHeight: 20 },

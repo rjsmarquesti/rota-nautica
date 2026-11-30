@@ -37,3 +37,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Cartas e tiles DHN gerados — nunca versionar no repositório público
+/scripts/nginx-tiles/tiles-output/
+/scripts/_pipeline-test/
+*.kap
+*.KAP

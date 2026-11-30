@@ -33,10 +33,7 @@ export default function SobreScreen() {
         />
         <View style={s.appInfo}>
           <Text style={s.appNome}>Rota Náutica</Text>
-          <View style={s.badgeRow}>
-            <View style={s.badge}><Text style={s.badgeTxt}>PRO</Text></View>
-            <Text style={s.version}>v{APP_VERSION}</Text>
-          </View>
+          <Text style={s.version}>v{APP_VERSION}</Text>
         </View>
       </View>
 
@@ -90,6 +87,20 @@ export default function SobreScreen() {
         ))}
       </View>
 
+      <Text style={s.sectionTitle}>Recursos avançados</Text>
+      <View style={s.card}>
+        <TouchableOpacity
+          style={s.suporteBtn}
+          onPress={() => router.push('/ativar')}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir tela de código de acesso"
+        >
+          <Ionicons name="key-outline" size={20} color={COLORS.primary} />
+          <Text style={s.suporteTxt}>Código de acesso (opcional)</Text>
+          <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+        </TouchableOpacity>
+      </View>
+
       <Text style={s.sectionTitle}>Suporte</Text>
       <View style={s.card}>
         <TouchableOpacity
@@ -130,14 +141,7 @@ const s = StyleSheet.create({
   logoImg: { width: 72, height: 72 },
   appInfo: { alignItems: 'center' },
   appNome: { fontSize: FONTS.xl, fontWeight: '800', color: COLORS.text },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  badge: {
-    backgroundColor: COLORS.primaryLight,
-    paddingHorizontal: 8, paddingVertical: 2,
-    borderRadius: RADIUS.full,
-  },
-  badgeTxt: { fontSize: FONTS.xs, fontWeight: '700', color: COLORS.primaryDark },
-  version: { fontSize: FONTS.xs, color: COLORS.textLight },
+  version: { fontSize: FONTS.xs, color: COLORS.textLight, marginTop: 4 },
 
   card: {
     backgroundColor: COLORS.card,

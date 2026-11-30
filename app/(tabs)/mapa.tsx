@@ -18,12 +18,16 @@ import {
   getMOBAtivo, resolverMOB, Waypoint, MobEvent, Track, getConfig, setConfig,
 } from '../../lib/db'
 import { temAcessoDHN } from '../../lib/tiles'
+import { useDhnCharts } from '../../hooks/useDhnCharts'
+import { useImportedCharts } from '../../hooks/useImportedCharts'
 
 const KEEP_AWAKE_TAG = 'rota-nautica-gravando'
 const FLUSH_INTERVAL_MS = 5000
 
 export default function MapaScreen() {
   const insets = useSafeAreaInsets()
+  const dhn = useDhnCharts()
+  const imported = useImportedCharts(true)
   const [fix, setFix] = useState<Fix | null>(null)
   const [permitido, setPermitido] = useState<boolean | null>(null)
   const [waypoints, setWaypoints] = useState<Waypoint[]>([])
@@ -34,11 +38,14 @@ export default function MapaScreen() {
 
   const bufferRef = useRef<Array<{ lat: number; lon: number; alt?: number | null; velocidade?: number | null; rumo?: number | null; precisao?: number | null; timestampGps: number }>>([])
   const ultimoPontoRef = useRef<{ lat: number; lon: number } | null>(null)
+  const trackAtivoRef = useRef<Track | null>(null)
   const flushTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   useFocusEffect(useCallback(() => {
     setWaypoints(getWaypoints())
-    setTrackAtivo(getTrackAtivo())
+    const track = getTrackAtivo()
+    trackAtivoRef.current = track
+    setTrackAtivo(track)
     setMobAtivo(getMOBAtivo())
   }, []))
 
@@ -57,7 +64,7 @@ export default function MapaScreen() {
       }
       await startWatch(novoFix => {
         setFix(novoFix)
-        if (bufferRef.current.length === 0 || bufferRef.current[bufferRef.current.length - 1].timestampGps !== novoFix.timestampGps) {
+        if (trackAtivoRef.current && (bufferRef.current.length === 0 || bufferRef.current[bufferRef.current.length - 1].timestampGps !== novoFix.timestampGps)) {
           bufferRef.current.push({
             lat: novoFix.lat, lon: novoFix.lon, alt: novoFix.alt,
             velocidade: novoFix.velocidade, rumo: novoFix.rumo, precisao: novoFix.precisao,
@@ -76,9 +83,11 @@ export default function MapaScreen() {
       KeepAwake.deactivateKeepAwake(KEEP_AWAKE_TAG)
       return
     }
+    const trackId = trackAtivo.id
     KeepAwake.activateKeepAwakeAsync(KEEP_AWAKE_TAG)
-    flushTimerRef.current = setInterval(() => flushBuffer(trackAtivo.id), FLUSH_INTERVAL_MS)
+    flushTimerRef.current = setInterval(() => flushBuffer(trackId), FLUSH_INTERVAL_MS)
     return () => {
+      flushBuffer(trackId)
       if (flushTimerRef.current) clearInterval(flushTimerRef.current)
       KeepAwake.deactivateKeepAwake(KEEP_AWAKE_TAG)
     }
@@ -98,15 +107,19 @@ export default function MapaScreen() {
   }
 
   function iniciarGravacao() {
+    bufferRef.current = []
     const id = iniciarTrack(`Trajeto ${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`)
     ultimoPontoRef.current = fix ? { lat: fix.lat, lon: fix.lon } : null
-    setTrackAtivo(getTrackAtivo())
+    const track = getTrackAtivo()
+    trackAtivoRef.current = track
+    setTrackAtivo(track)
   }
 
   function pararGravacao() {
     if (!trackAtivo) return
     flushBuffer(trackAtivo.id)
     finalizarTrack(trackAtivo.id)
+    trackAtivoRef.current = null
     setTrackAtivo(null)
     ultimoPontoRef.current = null
   }
@@ -121,6 +134,10 @@ export default function MapaScreen() {
         seguirPosicao={seguir}
         waypoints={waypoints}
         mobEvento={mobAtivo}
+        visibleCharts={dhn.visibleCharts}
+        maxZoomForConnection={dhn.maxZoomForConnection}
+        onRegionChange={dhn.onViewportChange}
+        importedCharts={imported.charts}
       />
 
       <View style={[s.topOverlay, { top: insets.top + 8 }]} pointerEvents="box-none">
@@ -139,7 +156,7 @@ export default function MapaScreen() {
         <View style={[s.avisoDhnWrap, { top: insets.top + 64 }]}>
           <Ionicons name="alert-circle" size={16} color={COLORS.danger} />
           <Text style={s.avisoDhnTxt}>
-            Carta DHN cobre apenas a Baía de Guanabara/RJ — não use como referência fora dessa área.
+            Cartas DHN são material de teste restrito — confirme sempre os Avisos aos Navegantes vigentes.
           </Text>
           <TouchableOpacity
             onPress={() => { setConfig('aviso_dhn_dispensado', '1'); setAvisoDhnVisivel(false) }}
@@ -149,6 +166,13 @@ export default function MapaScreen() {
           >
             <Ionicons name="close" size={16} color={COLORS.textLight} />
           </TouchableOpacity>
+        </View>
+      )}
+
+      {imported.charts.length > 0 && (
+        <View style={[s.avisoImportadoWrap, { top: insets.top + (avisoDhnVisivel ? 122 : 64) }]}>
+          <Ionicons name="information-circle" size={16} color={COLORS.primaryDark} />
+          <Text style={s.avisoDhnTxt}>Carta importada pelo usuário. Confira edição, datum e atualizações antes de utilizá-la.</Text>
         </View>
       )}
 
@@ -192,7 +216,7 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between',
   },
   followBtn: {
-    width: 40, height: 40, borderRadius: RADIUS.full,
+    width: 44, height: 44, borderRadius: RADIUS.full,
     backgroundColor: 'rgba(15,23,42,0.75)',
     alignItems: 'center', justifyContent: 'center',
   },
@@ -204,6 +228,12 @@ const s = StyleSheet.create({
     borderRadius: RADIUS.md, paddingHorizontal: 12, paddingVertical: 8,
   },
   avisoDhnTxt: { flex: 1, fontSize: FONTS.xs, color: COLORS.text, lineHeight: 15 },
+  avisoImportadoWrap: {
+    position: 'absolute', left: 12, right: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: COLORS.primaryLight, borderWidth: 1, borderColor: COLORS.primary,
+    borderRadius: RADIUS.md, paddingHorizontal: 12, paddingVertical: 8,
+  },
   bottomOverlay: { position: 'absolute', left: 12 },
   gravarBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 8,

@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Modal, TextInput,
+  KeyboardAvoidingView, Platform,
 } from 'react-native'
-import { useFocusEffect } from 'expo-router'
+import { router, useFocusEffect } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { COLORS, FONTS, RADIUS } from '../../constants/theme'
@@ -11,7 +12,7 @@ import { OFFLINE_ZOOM_DEFAULT, MAPTILER_KEY, temAcessoDHN } from '../../lib/tile
 import { estimarTiles, estimarTamanhoBytes, baixarAreaOffline, removerAreaOffline, BBox } from '../../lib/offlineMaps'
 import {
   getAreasOffline, criarAreaOffline, deletarAreaOffline, getPackIds, getCamadasArea,
-  OfflineArea, CamadaOffline,
+  getImportedCharts, OfflineArea, CamadaOffline,
 } from '../../lib/db'
 
 function formatarBytes(bytes: number | null): string {
@@ -42,8 +43,12 @@ export default function OfflineScreen() {
   const [nome, setNome] = useState('')
   const [incluirSeamark, setIncluirSeamark] = useState(true)
   const [incluirDhn, setIncluirDhn] = useState(temAcessoDHN())
+  const [importedCount, setImportedCount] = useState(0)
 
-  function recarregar() { setAreas(getAreasOffline()) }
+  function recarregar() {
+    setAreas(getAreasOffline())
+    setImportedCount(getImportedCharts().length)
+  }
   useFocusEffect(useCallback(() => { recarregar() }, []))
 
   async function capturarAreaVisivel() {
@@ -115,6 +120,22 @@ export default function OfflineScreen() {
       <Text style={s.title}>Áreas offline</Text>
       <Text style={s.subtitle}>Baixe uma região para navegar sem internet</Text>
 
+      <TouchableOpacity
+        style={s.importedCard}
+        onPress={() => router.push('/(tabs)/cartas')}
+        accessibilityRole="button"
+        accessibilityLabel={`Gerenciar cartas importadas. ${importedCount} carta${importedCount === 1 ? '' : 's'}`}
+      >
+        <View style={s.importedIcon}>
+          <Ionicons name="documents-outline" size={22} color={COLORS.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.importedTitle}>Minhas cartas</Text>
+          <Text style={s.importedSubtitle}>{importedCount === 0 ? 'Importe um arquivo MBTiles do aparelho' : `${importedCount} carta${importedCount === 1 ? '' : 's'} armazenada${importedCount === 1 ? '' : 's'} localmente`}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={COLORS.textLight} />
+      </TouchableOpacity>
+
       <View style={s.mapBox}>
         <MapCanvas ref={mapRef} camadas={{ seamarks: true, bathymetry: false, dhnRnc: true }} centro={[-43.2, -22.9]} zoom={9} />
         <TouchableOpacity style={s.capturarBtn} onPress={capturarAreaVisivel} accessibilityRole="button" accessibilityLabel="Baixar área visível no mapa">
@@ -150,8 +171,9 @@ export default function OfflineScreen() {
       </ScrollView>
 
       <Modal visible={modalNovo} animationType="slide" transparent>
-        <View style={s.overlay}>
-          <View style={[s.modal, { paddingBottom: insets.bottom + 16 }]}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={s.overlay}>
+          <ScrollView contentContainerStyle={s.modalScroll} keyboardShouldPersistTaps="handled">
+            <View style={[s.modal, { paddingBottom: insets.bottom + 16 }]}>
             <Text style={s.modalTitle}>Baixar esta área</Text>
             <TextInput
               style={s.input}
@@ -201,8 +223,9 @@ export default function OfflineScreen() {
                 <Text style={s.modalBtnSalvarTxt}>Baixar</Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </View>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   )
@@ -212,6 +235,10 @@ const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   title: { fontSize: FONTS.xl, fontWeight: '800', color: COLORS.text, paddingHorizontal: 16 },
   subtitle: { fontSize: FONTS.sm, color: COLORS.textMuted, paddingHorizontal: 16, marginTop: 2, marginBottom: 10 },
+  importedCard: { minHeight: 68, marginHorizontal: 16, marginBottom: 12, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: RADIUS.md, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
+  importedIcon: { width: 44, height: 44, borderRadius: RADIUS.md, backgroundColor: COLORS.primaryLight, alignItems: 'center', justifyContent: 'center' },
+  importedTitle: { fontSize: FONTS.base, fontWeight: '800', color: COLORS.text },
+  importedSubtitle: { marginTop: 2, fontSize: FONTS.xs, color: COLORS.textMuted },
   mapBox: { height: 220, marginHorizontal: 16, borderRadius: RADIUS.md, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.border },
   capturarBtn: {
     position: 'absolute', bottom: 10, alignSelf: 'center',
@@ -229,6 +256,7 @@ const s = StyleSheet.create({
   cardStatus: { fontSize: FONTS.xs, fontWeight: '700', marginTop: 4 },
   trashBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  modalScroll: { flexGrow: 1, justifyContent: 'flex-end' },
   modal: { backgroundColor: COLORS.card, borderTopLeftRadius: RADIUS.lg, borderTopRightRadius: RADIUS.lg, padding: 20, gap: 10 },
   modalTitle: { fontSize: FONTS.lg, fontWeight: '800', color: COLORS.text },
   input: {

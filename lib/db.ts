@@ -83,6 +83,20 @@ export function initDB(): void {
       criado_em INTEGER NOT NULL,
       atualizado_em INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS imported_charts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      source_filename TEXT NOT NULL,
+      local_uri TEXT NOT NULL UNIQUE,
+      size_bytes INTEGER NOT NULL,
+      file_hash TEXT,
+      imported_at INTEGER NOT NULL,
+      visible INTEGER NOT NULL DEFAULT 1,
+      terms_accepted INTEGER NOT NULL DEFAULT 1
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_imported_charts_hash ON imported_charts(file_hash);
   `)
 }
 
@@ -380,4 +394,50 @@ export function getAreasOffline(): OfflineArea[] {
 
 export function deletarAreaOffline(id: number): void {
   db.runSync('DELETE FROM offline_areas WHERE id = ?', [id])
+}
+
+// ── Cartas fornecidas pelo usuário ─────────────────────────────────────────
+
+export interface ImportedChart {
+  id: number
+  name: string
+  source_filename: string
+  local_uri: string
+  size_bytes: number
+  file_hash: string | null
+  imported_at: number
+  visible: number
+  terms_accepted: number
+}
+
+export function createImportedChart(chart: {
+  name: string
+  sourceFilename: string
+  localUri: string
+  sizeBytes: number
+  fileHash: string | null
+}): number {
+  if (chart.fileHash) {
+    const duplicate = db.getFirstSync<{ id: number }>('SELECT id FROM imported_charts WHERE file_hash = ?', [chart.fileHash])
+    if (duplicate) throw new Error('duplicate_chart')
+  }
+  const result = db.runSync(
+    `INSERT INTO imported_charts
+      (name, source_filename, local_uri, size_bytes, file_hash, imported_at, visible, terms_accepted)
+     VALUES (?, ?, ?, ?, ?, ?, 1, 1)`,
+    [chart.name, chart.sourceFilename, chart.localUri, chart.sizeBytes, chart.fileHash, Date.now()]
+  )
+  return result.lastInsertRowId
+}
+
+export function getImportedCharts(): ImportedChart[] {
+  return db.getAllSync<ImportedChart>('SELECT * FROM imported_charts ORDER BY imported_at DESC')
+}
+
+export function setImportedChartVisible(id: number, visible: boolean): void {
+  db.runSync('UPDATE imported_charts SET visible = ? WHERE id = ?', [visible ? 1 : 0, id])
+}
+
+export function deleteImportedChartRecord(id: number): void {
+  db.runSync('DELETE FROM imported_charts WHERE id = ?', [id])
 }
